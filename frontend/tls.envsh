@@ -1,0 +1,7 @@
+tls=/etc/nginx/tls
+if [ ! -f "$tls/localhost.crt" ] && [ ! -f "$tls/localhost.key" ]; then
+  mkdir -p "$tls"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj '/CN=localhost' \
+    -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+    -keyout "$tls/localhost.key" -out "$tls/localhost.crt"
+fi

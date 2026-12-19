@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../MeetBrief.Core/MeetBrief.Core.csproj" />
+    <Content Include="../MeetBrief.Worker/Prompts/*.txt" Link="Prompts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,125 @@
+.shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  border-right: 1px solid var(--line);
+  padding: 1rem;
+  flex-shrink: 0;
+  &[hidden] { display: none; }
+}
+
+.head, .bar {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 2.8rem;
+}
+
+.head {
+  justify-content: space-between;
+  padding-left: .35rem;
+  > button svg { width: 1.3rem; height: 1.3rem; }
+}
+
+.create {
+  justify-content: flex-start;
+  box-shadow: 0 2px 6px #152b2008;
+  margin: .45rem 0 .75rem;
+  flex-shrink: 0;
+  padding-block: .7rem;
+  svg { color: var(--accent); stroke-width: 2.5; }
+}
+
+.user { border-top: 1px solid var(--line); padding-top: .65rem; }
+.screen { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.bar {
+  padding: 1rem clamp(1.25rem, 3vw, 2.5rem);
+  flex-shrink: 0;
+  > :last-child { margin-left: auto; }
+  &[data-chat=true] { min-height: 0; padding-block: .4rem; }
+}
+
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: .5rem clamp(1.5rem, 4vw, 4rem) 4.5rem;
+  &[data-chat=true] {
+    padding-block: 0;
+    padding-inline: clamp(.55rem, 2.5vw, 2.5rem);
+    overflow: hidden;
+    .body { height: 100%; }
+  }
+}
+
+.body {
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  &[data-admin=true] { max-width: 58rem; }
+  &[data-centered=true] { margin-block: auto; }
+}
+
+.back { margin: 0 0 1.1rem -.5rem; }
+
+.start {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.notification {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  padding: .7rem;
+  z-index: 3;
+}
+
+@media (min-width: 801px) and (max-width: 1180px) {
+  .sidebar {
+    --sidebar-width: clamp(13rem, 23vw, 17rem);
+    padding-inline: .65rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 2;
+    width: min(20rem, 92vw);
+    box-shadow: 8px 0 24px #0001;
+  }
+  .backdrop { position: fixed; inset: 0; background: rgb(8 20 15 / 40%); z-index: 1; }
+  .bar { padding: .8rem 1rem; gap: .4rem; }
+  .page { padding: 1rem 1rem 2rem; }
+}
+
+@media (max-width: 375px) {
+  .bar {
+    padding: .6rem;
+    gap: .1rem;
+    img { display: none; }
+  }
+  .page { padding-inline: .7rem; }
+}

@@ -1,0 +1,124 @@
+.brand {
+  :global([data-theme='dark']) & img { filter: hue-rotate(58deg) saturate(.85) brightness(1.3); }
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -.055em;
+}
+
+.appearance {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+
+  button {
+    border-radius: 50%;
+    width: 2.1rem;
+    height: 2.1rem;
+    justify-content: center;
+    color: var(--muted);
+
+    &:hover { background: var(--hover); }
+    &[aria-pressed=true] {
+      color: var(--accent);
+      background: var(--surface);
+      box-shadow: 0 1px 5px #142b241a;
+    }
+  }
+}
+
+.busy, .error {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.error {
+  display: flex;
+  color: var(--danger);
+  align-items: flex-start;
+  font-size: .9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  svg { margin-top: .13rem; }
+}
+
+.field {
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+  label { font-size: .9rem; font-weight: 700; }
+  > div { position: relative; }
+  button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+  input:not(:only-child) { padding-right: 3rem; }
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  position: relative;
+  color: var(--muted);
+  svg { position: absolute; left: .85rem; }
+  input { padding-left: 2.6rem; }
+}
+
+.modal, .menu {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 50px #12281e21;
+  border: 1px solid var(--line);
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.modal {
+  width: min(27rem, 94vw);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem;
+  overflow-wrap: anywhere;
+
+  &[open] { display: flex; flex-direction: column; gap: 1.15rem; }
+  &[data-wide=true] { width: min(44rem, 94vw); }
+  &::backdrop { background: rgb(8 20 15 / 48%); }
+}
+
+.modalHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+
+  button { margin: -.25rem -.35rem 0 0; }
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .35rem;
+  min-width: 12rem;
+  border-radius: var(--radius-md);
+  font-size: .9rem;
+
+  button {
+    width: 100%;
+    padding: .65rem .8rem;
+    border-radius: var(--radius-sm);
+    justify-content: flex-start;
+    font-weight: 600;
+    text-align: left;
+    &:enabled:hover { background: var(--hover); }
+    svg:not(:first-child) { margin-left: auto; }
+  }
+
+  hr { margin: .4rem; border: 0; border-top: 1px solid var(--line); }
+}

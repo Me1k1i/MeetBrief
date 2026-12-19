@@ -1,0 +1,8 @@
+.env*
+**/.env*
+**/*.key
+**/*.pfx
+.git
+**/bin
+**/obj
+**/node_modules

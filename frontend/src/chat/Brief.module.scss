@@ -1,0 +1,91 @@
+.export {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .55rem;
+  > button {
+    min-height: 2.45rem;
+    padding: .5rem .85rem;
+    font-size: .86rem;
+    border-radius: .65rem;
+  }
+  > button:last-of-type svg:last-child { width: .95rem; }
+}
+
+.brief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  > section {
+    scroll-margin-top: 1rem;
+    border-radius: var(--radius-lg);
+    padding: clamp(1.05rem, 3vw, 1.55rem);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin-bottom: .95rem;
+    svg { color: var(--accent); width: 1.35rem; height: 1.35rem; }
+    small { padding: .15rem .5rem; border-radius: 1rem; background: var(--rail); }
+  }
+  p, li { overflow-wrap: anywhere; line-height: 1.7; }
+  p + p { margin-top: .75rem; }
+  ul, ol { margin: 0; padding-left: 1.4rem; }
+  ol li { padding-left: .35rem; }
+  ol li + li { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+  ol li::marker { color: var(--muted); font-weight: 650; font-size: .9rem; }
+  li strong { font-weight: 650; }
+
+  &[data-revision=true] {
+    gap: .8rem;
+    > section { padding: .85rem 0 0; border: 0; border-radius: 0; border-top: 1px solid var(--line); background: transparent; }
+    h2 { font-size: 1rem; }
+    h2 > svg { display: none; }
+  }
+}
+
+.group {
+  margin-top: 1.2rem;
+  h3 { margin-bottom: .4rem; }
+  li + li { margin-top: .35rem; }
+  li::marker { color: var(--muted); font-size: .85rem; }
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .55rem;
+  margin-top: .55rem;
+  font-size: .84rem;
+  font-weight: 650;
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .22rem .6rem;
+    border-radius: .5rem;
+    line-height: 1.5;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  svg { width: .95rem; height: .95rem; }
+}
+
+.owner { background: var(--selected); color: var(--accent); }
+.deadline { background: color-mix(in srgb, var(--warning) 10%, var(--surface)); color: var(--warning); }
+
+@media (max-width: 460px) {
+  .export {
+    gap: .4rem;
+    > button { padding: .5rem .65rem; font-size: .82rem; gap: .35rem; }
+  }
+  .brief {
+    h2 { font-size: 1.1rem; }
+    ol { padding-left: 1.1rem; }
+  }
+}
