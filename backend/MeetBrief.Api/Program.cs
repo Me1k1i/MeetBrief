@@ -37,6 +37,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Events.OnRedirectToLogin = ctx => Reply.Error("Войдите в аккаунт.", 401).ExecuteAsync(ctx.HttpContext);
     options.Events.OnRedirectToAccessDenied = ctx => Reply.Error("Доступ запрещён.", 403).ExecuteAsync(ctx.HttpContext);
 });
+
 builder.Services.AddAntiforgery(o =>
 {
     o.HeaderName = "X-CSRF";
@@ -45,6 +46,7 @@ builder.Services.AddAntiforgery(o =>
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     o.Cookie.SameSite = SameSiteMode.Strict;
 });
+
 builder.Services.AddAuthorization();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ModelOptions>();
@@ -52,11 +54,13 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.UnmappedMembe
 builder.Services.AddRateLimiter(Limits.Configure);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 1048576);
 var app = builder.Build();
+
 if (provision)
 {
     await ProviderAdmin.ProvisionAsync(app.Services);
     return;
 }
+
 if (migrate)
 {
     await Bootstrap.RunAsync(app.Services, app.Configuration);
@@ -68,6 +72,7 @@ app.Use(async (http, next) =>
 {
     http.Response.Headers.CacheControl = "no-cache, no-store";
     http.Response.Headers.Pragma = "no-cache";
+
     try
     {
         if (http.Request.Path.StartsWithSegments("/api"))
@@ -77,6 +82,7 @@ app.Use(async (http, next) =>
             var trusted = await cache.GetOrCreateAsync("nginx", async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(15);
+
                 return await Dns.GetHostAddressesAsync("frontend", http.RequestAborted);
             });
             if (trusted == null || !trusted.Any(address => address.MapToIPv6().Equals(peer))
@@ -85,8 +91,10 @@ app.Use(async (http, next) =>
                 await Reply.Error("Доступ только по HTTPS через веб-приложение.", 403).ExecuteAsync(http);
                 return;
             }
+
             http.Request.Scheme = "https";
         }
+
         await next();
     }
     catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested) { }
@@ -118,14 +126,17 @@ app.Use(async (http, next) =>
         await Reply.Error("Сначала смените временный пароль.", 403).ExecuteAsync(http);
         return;
     }
+
     if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method) &&
         !await http.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(http))
     {
         await Reply.Error("Обновите страницу и повторите действие.", 400).ExecuteAsync(http);
         return;
     }
+
     await next();
 });
+
 app.MapGet("/health", () => Results.Ok()).DisableRateLimiting();
 var api = app.MapGroup("/api").RequireAuthorization();
 api.MapSessions();

@@ -14,7 +14,8 @@ public static class Limits
     static RateLimitPartition<string> PerMinute(string key, int limit) =>
         RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = limit, Window = TimeSpan.FromMinutes(1)
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(1)
         });
 
     static RateLimitPartition<string> Parallel(string key, int limit) =>

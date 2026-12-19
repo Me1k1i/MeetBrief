@@ -10,6 +10,7 @@ public static class Bootstrap
     static string Secret(string directory)
     {
         var path = $"/run/{directory}/password";
+
         if (!File.Exists(path))
             File.WriteAllText(path, Convert.ToHexString(RandomNumberGenerator.GetBytes(36)));
         return File.ReadAllText(path).Trim();
@@ -41,11 +42,14 @@ public static class Bootstrap
                 """);
             await setup.CommitAsync();
         }
+
         await db.Database.MigrateAsync();
+
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.LockAsync(1);
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<Account>>();
+
         foreach (var role in new[] { "Admin", "User" })
             if (!await roles.RoleExistsAsync(role))
                 Check(await roles.CreateAsync(new IdentityRole<Guid>(role)));
@@ -53,24 +57,30 @@ public static class Bootstrap
         {
             var login = config.Required("ADMIN_LOGIN").Trim();
             var password = config.Required("ADMIN_PASSWORD");
+
             if (!Sessions.ValidLogin(login) || !Sessions.ValidPassword(password))
                 throw new InvalidOperationException("Проверьте формат ADMIN_LOGIN и ADMIN_PASSWORD по README.");
             var admin = new Account { UserName = login };
             Check(await users.CreateAsync(admin, password));
             Check(await users.AddToRoleAsync(admin, "Admin"));
         }
+
         var current = await db.Prompts.OrderByDescending(p => p.Version).FirstOrDefaultAsync();
+
         if (current == null || current is { Version: 1, Author: "MeetBrief", AnalysisExclude: "", MergeExclude: "" })
         {
             db.Prompts.Add(new PromptSet
             {
-                Version = (current?.Version ?? 0) + 1, Author = "MeetBrief",
+                Version = (current?.Version ?? 0) + 1,
+                Author = "MeetBrief",
                 AnalysisInclude = current?.AnalysisInclude ?? PromptFiles.Analysis,
                 MergeInclude = current?.MergeInclude ?? PromptFiles.Merge,
-                AnalysisExclude = PromptFiles.AnalysisExclude, MergeExclude = PromptFiles.MergeExclude
+                AnalysisExclude = PromptFiles.AnalysisExclude,
+                MergeExclude = PromptFiles.MergeExclude
             });
             await db.SaveChangesAsync();
         }
+
         await tx.CommitAsync();
         Console.WriteLine("Миграции и начальная настройка завершены.");
     }

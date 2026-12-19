@@ -11,6 +11,7 @@ public static class ProviderSecret
             builder.SetApplicationName("MeetBrief.Provider");
             if (readOnly) builder.DisableAutomaticKeyGeneration();
         });
+
         return provider.CreateProtector("OpenAI.Key.v1");
     }
 }

@@ -29,7 +29,14 @@ public sealed class PromptSet
     public string MergeExclude { get; set; } = "";
 }
 
-public enum Stage { Pending, Processing, Completed, Failed, OutOfScope }
+public enum Stage
+{
+    Pending,
+    Processing,
+    Completed,
+    Failed,
+    OutOfScope
+}
 
 public sealed class Meeting
 {
@@ -56,11 +63,6 @@ public sealed class Meeting
     public decimal Spent { get; set; }
     public DateTime BudgetDate { get; set; }
 }
-
-public record Attachment(Guid Id, string Name, long Size, int Start, int Length);
-public record Brief(string Status, string? Title, string? Summary, ActionItem[] Tasks,
-    string[]? Decisions = null, string[]? Agreements = null, string[]? OpenQuestions = null);
-public record ActionItem(string Action, string? Assignee, string? Deadline);
 
 public sealed class ChatTurn
 {

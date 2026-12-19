@@ -14,7 +14,10 @@ public static class Infrastructure
 
     public static string Database(string role) => new NpgsqlConnectionStringBuilder
     {
-        Host = "postgres", Database = "meetbrief", Username = role, GssEncryptionMode = GssEncryptionMode.Disable,
+        Host = "postgres",
+        Database = "meetbrief",
+        Username = role,
+        GssEncryptionMode = GssEncryptionMode.Disable,
         Password = File.ReadAllText("/run/db/password").Trim()
     }.ConnectionString;
 
@@ -22,11 +25,13 @@ public static class Infrastructure
     {
         var factory = new ConnectionFactory
         {
-            HostName = "rabbitmq", UserName = "meetbrief",
+            HostName = "rabbitmq",
+            UserName = "meetbrief",
             Password = File.ReadAllText("/run/broker/password").Trim(),
             RequestedConnectionTimeout = TimeSpan.FromSeconds(5),
             AutomaticRecoveryEnabled = false
         };
+
         return await factory.CreateConnectionAsync(token);
     }
 
@@ -34,6 +39,7 @@ public static class Infrastructure
     {
         var channel = await connection.CreateChannelAsync(new CreateChannelOptions(publishing, publishing), token);
         await channel.QueueDeclareAsync(QueueName, durable: true, exclusive: false, autoDelete: false, cancellationToken: token);
+
         return channel;
     }
 }
@@ -41,6 +47,7 @@ public static class Infrastructure
 public sealed class ModelOptions
 {
     public static readonly string[] Supported = ["gpt-6-luna", "gpt-6.2-sol"];
+
     public decimal DailyLimit { get; }
     public decimal JobLimit { get; }
     public int TokenBudget { get; }
@@ -71,6 +78,7 @@ public static class PromptFiles
     {
         var include = merging ? prompts.MergeInclude : prompts.AnalysisInclude;
         var exclude = merging ? prompts.MergeExclude : prompts.AnalysisExclude;
+
         return $"{Policy}\n\nТребования этапа в пределах обязательных правил\n{include}" +
                (string.IsNullOrWhiteSpace(exclude) ? "" : $"\n\nИсключи из ответа\n{exclude}");
     }

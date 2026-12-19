@@ -12,6 +12,7 @@ namespace MeetBrief.Worker;
 public sealed class ProcessingError(string message) : Exception(message);
 
 public record ModelReply(Brief? Brief, string? Error, decimal? Cost, TimeSpan? RetryAfter = null, string? Answer = null);
+
 public record FollowUp(string Status, string? Answer, Brief? Revision);
 
 public sealed class OpenAi(IConfiguration config) : IDisposable
@@ -21,6 +22,7 @@ public sealed class OpenAi(IConfiguration config) : IDisposable
     const string Busy = "Провайдер временно недоступен. Повторите обработку позже.";
     readonly HttpClient client = new() { Timeout = TimeSpan.FromMinutes(3) };
     readonly IDataProtector protector = ProviderSecret.Create(true);
+
     public int Retries { get; } = Math.Clamp(config.GetValue("OPENAI_RETRIES", 1), 0, 2);
 
     public static readonly JsonSerializerOptions Json = new()
@@ -81,14 +83,24 @@ public sealed class OpenAi(IConfiguration config) : IDisposable
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", protector.Unprotect(protectedKey));
         request.Content = JsonContent.Create(new
         {
-            model, instructions,
+            model,
+            instructions,
             input = new[] { new { role = "user", content = input } },
             store = false,
             max_output_tokens = AnalysisPlan.OutputTokens,
-            text = new { format = new { type = "json_schema", name = followUp ? "meeting_followup" : "meeting_brief",
-                strict = true, schema = followUp ? FollowUpSchema : Schema } }
+            text = new
+            {
+                format = new
+                {
+                    type = "json_schema",
+                    name = followUp ? "meeting_followup" : "meeting_brief",
+                    strict = true,
+                    schema = followUp ? FollowUpSchema : Schema
+                }
+            }
         });
         decimal? cost = null;
+
         try
         {
             using var response = await client.SendAsync(request, token);
@@ -99,23 +111,29 @@ public sealed class OpenAi(IConfiguration config) : IDisposable
                 {
                     var retry = response.Headers.RetryAfter;
                     var delay = retry?.Delta ?? retry?.Date - DateTimeOffset.UtcNow ?? TimeSpan.FromSeconds(4);
+
                     return new(null, Busy, null, delay);
                 }
+
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                     return new(null, "Ключ OpenAI отклонён. Попросите администратора заменить его в настройках.", null);
                 return new(null, response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound
                     ? Unavailable : "Провайдер отклонил запрос. Проверьте доступ к модели у администратора.", null);
             }
+
             using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(token), cancellationToken: token);
             var root = document.RootElement;
+
             if (root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
                 cost = AnalysisPlan.Price(model, usage.GetProperty("input_tokens").GetInt32(), usage.GetProperty("output_tokens").GetInt32());
             if (root.GetProperty("status").GetString() != "completed")
                 return new(null, "Модель не завершила ответ. Попробуйте сократить встречу или выбрать другую модель.", cost);
             string? json = null;
+
             foreach (var item in root.GetProperty("output").EnumerateArray())
             {
                 if (item.GetProperty("type").GetString() != "message") continue;
+
                 foreach (var content in item.GetProperty("content").EnumerateArray())
                 {
                     if (content.GetProperty("type").GetString() == "refusal")
@@ -125,9 +143,11 @@ public sealed class OpenAi(IConfiguration config) : IDisposable
                     json = content.GetProperty("text").GetString();
                 }
             }
+
             if (followUp)
             {
                 var responseText = JsonSerializer.Deserialize<FollowUp>(json ?? "", Json);
+
                 return responseText switch
                 {
                     { Status: "answer", Revision: null } when Field(responseText.Answer, 6000) =>
@@ -139,7 +159,9 @@ public sealed class OpenAi(IConfiguration config) : IDisposable
                     _ => new(null, Invalid, cost)
                 };
             }
+
             var brief = JsonSerializer.Deserialize<Brief>(json ?? "", Json);
+
             return Valid(brief) ? new(brief, null, cost) : new(null, Invalid, cost);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !token.IsCancellationRequested)

@@ -29,13 +29,16 @@ public record Conversation(string Instructions, string Input)
             if (AnalysisPlan.Fits(rules, full, options)) return new(rules, full);
             turn.SummaryOnly = true;
         }
+
         var input = Serialize(null);
+
         while (!AnalysisPlan.Fits(rules, input, options))
         {
             if (history.Count == 0) throw new InvalidOperationException("Недостаточно места для уточнения.");
             history.RemoveAt(0);
             input = Serialize(null);
         }
+
         return new(rules, input);
     }
 }

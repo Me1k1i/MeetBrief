@@ -8,6 +8,7 @@ public sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenance
     protected override async Task ExecuteAsync(CancellationToken token)
     {
         var cleanAfter = DateTime.MinValue;
+
         while (!token.IsCancellationRequested)
         {
             try
@@ -26,6 +27,7 @@ public sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenance
                     await PurgeAsync(db.Sessions.Where(s => s.ValidUntil <= DateTime.UtcNow || s.AbsoluteEnd <= DateTime.UtcNow), token);
                     var cutoff = DateTime.UtcNow.Date.AddDays(-2);
                     await PurgeAsync(db.Usage.Where(u => u.Day < cutoff), token);
+
                     while (await db.Database.SqlQuery<int>($"""SELECT public.purge_vault() AS "Value" """).SingleAsync(token) == 100) { }
                     cleanAfter = DateTime.UtcNow.AddHours(1);
                     log.LogInformation("Плановая очистка завершена.");
@@ -35,6 +37,7 @@ public sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenance
             {
                 log.LogError("Сбой обслуживания {Type}. Повтор через минуту.", e.GetType().Name);
             }
+
             await Task.Delay(TimeSpan.FromMinutes(1), token);
         }
     }

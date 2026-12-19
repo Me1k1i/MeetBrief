@@ -13,19 +13,25 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.Status, Stage.Processing)
                 .SetProperty(m => m.UpdatedAt, DateTime.UtcNow), token);
         if (claimed == 0) return;
+
         try
         {
             var meeting = await query.SingleOrDefaultAsync(token);
+
             if (meeting == null) return;
+
             var prompts = await db.Prompts.SingleAsync(p => p.Version == meeting.PromptVersion, token);
+
             if (meeting.ActiveTurnId != null)
             {
                 await RespondAsync(meeting, prompts, token);
                 return;
             }
+
             var analysis = PromptFiles.Instructions(prompts, false);
             var merge = PromptFiles.Instructions(prompts, true);
             var previous = new List<Checkpoint>();
+
             for (var pass = 0; ; pass++)
             {
                 var instructions = pass == 0 ? analysis : merge;
@@ -38,16 +44,22 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
                 for (var i = 0; i < parts.Count; i++)
                 {
                     var part = parts[i];
+
                     if (i < saved.Count)
                     {
                         if (saved[i].Part != i || saved[i].Start != part.Start || saved[i].Length != part.Length)
                             throw new ProcessingError("Условия разбиения изменились. Запустите обработку заново.");
                         continue;
                     }
+
                     var result = await ProcessPartAsync(meeting, part, instructions, token);
                     var checkpoint = new Checkpoint
                     {
-                        MeetingId = meeting.Id, Pass = pass, Part = i, Start = part.Start, Length = part.Length,
+                        MeetingId = meeting.Id,
+                        Pass = pass,
+                        Part = i,
+                        Start = part.Start,
+                        Length = part.Length,
                         Result = JsonSerializer.Serialize(result.Brief, OpenAi.Json)
                     };
                     db.Checkpoints.Add(checkpoint);
@@ -56,8 +68,10 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
                     meeting.Progress = Math.Max(progress, meeting.Progress);
                     meeting.UpdatedAt = DateTime.UtcNow;
                     if (!await ActiveAsync(meeting, token)) return;
+
                     await db.SaveChangesAsync(token);
                 }
+
                 if (saved.Count == 1)
                 {
                     var brief = JsonSerializer.Deserialize<Brief>(saved[0].Result, OpenAi.Json)!;
@@ -69,12 +83,14 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
                     meeting.Reserved = 0;
                     meeting.UpdatedAt = DateTime.UtcNow;
                     if (!await ActiveAsync(meeting, token)) return;
+
                     await using var tx = await db.Database.BeginTransactionAsync(token);
                     await db.SaveChangesAsync(token);
                     await db.Checkpoints.Where(x => x.MeetingId == meeting.Id).ExecuteDeleteAsync(token);
                     await tx.CommitAsync(token);
                     return;
                 }
+
                 previous = saved;
             }
         }
@@ -97,6 +113,7 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
         var turn = await db.Turns.SingleAsync(t => t.Id == meeting.ActiveTurnId && t.MeetingId == meeting.Id, token);
         var chat = await Conversation.PrepareAsync(db, meeting, turn, prompts, options, token);
         var reply = await ProcessPartAsync(meeting, new Fragment(0, 0, chat.Input), chat.Instructions, token);
+
         if (!await ActiveAsync(meeting, token)) return;
         turn.Answer = reply.Answer;
         if (reply.Brief != null)
@@ -105,6 +122,7 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
             meeting.Result = turn.Revision;
             meeting.Title = reply.Brief.Title!;
         }
+
         meeting.ActiveTurnId = null;
         meeting.Status = Stage.Completed;
         meeting.Progress = 100;
@@ -116,9 +134,11 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
     async Task<ModelReply> ProcessPartAsync(Meeting meeting, Fragment part, string instructions, CancellationToken token)
     {
         var cost = AnalysisPlan.Reserve(meeting.Model, instructions, part.Input);
+
         for (var attempt = 0; ; attempt++)
         {
             var settings = await db.Provider.AsNoTracking().SingleAsync(token);
+
             if (!ModelOptions.Supported.Contains(meeting.Model) || !settings.Models.Contains(meeting.Model))
                 throw new ProcessingError("Модель недоступна. Выберите другую.");
             if (settings.ProtectedKey == null)
@@ -126,13 +146,19 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
             await using (var tx = await db.Database.BeginTransactionAsync(token))
             {
                 await db.LockAsync(Budget.LockId, token);
+
                 if (!await ActiveAsync(meeting, token)) throw new OperationCanceledException();
+
                 var error = await Budget.ChargeAsync(db, meeting, options, cost);
+
                 if (error != null) throw new ProcessingError(error);
+
                 await db.SaveChangesAsync(token);
                 await tx.CommitAsync(token);
+
                 foreach (var entry in db.ChangeTracker.Entries<DailyUsage>().ToList()) entry.State = EntityState.Detached;
             }
+
             var reply = await provider.AnalyzeAsync(meeting.Model, instructions, part.Input,
                 settings.ProtectedKey, meeting.ActiveTurnId != null, token);
             if (!await ActiveAsync(meeting, token)) throw new OperationCanceledException();
@@ -147,6 +173,7 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
                 await db.SaveChangesAsync(token);
                 await tx.CommitAsync(token);
             }
+
             if (reply.Brief != null || reply.Answer != null) return reply;
             if (attempt >= provider.Retries || reply.RetryAfter is not { } delay || delay.TotalSeconds > 60)
                 throw new ProcessingError(reply.Error!);
