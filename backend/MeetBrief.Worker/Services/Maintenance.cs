@@ -20,6 +20,8 @@ public sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenance
                     && m.UpdatedAt < threshold).ExecuteUpdateAsync(s => s
                         .SetProperty(m => m.Status, Stage.Failed).SetProperty(m => m.Reserved, 0m)
                         .SetProperty(m => m.Error, "Время ожидания истекло. Повторите обработку."), token);
+                if (DemoLimits.Enabled) File.WriteAllText("/tmp/healthy", "ok");
+
                 if (DateTime.UtcNow >= cleanAfter)
                 {
                     await PurgeAsync(db.Meetings.Where(m => m.ExpiresAt <= DateTime.UtcNow), token);

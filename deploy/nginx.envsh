@@ -1,0 +1,1 @@
+sed -i 's|/etc/nginx/tls/localhost.crt|/etc/letsencrypt/live/meetbrief/fullchain.pem|;s|/etc/nginx/tls/localhost.key|/etc/letsencrypt/live/meetbrief/privkey.pem|' /etc/nginx/conf.d/default.conf

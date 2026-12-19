@@ -86,3 +86,6 @@ transcripts/
 !/backend/MeetBrief.Worker/Prompts/*.txt
 /*.md
 !/README.md
+
+/deploy/certs/
+/deploy/secrets/

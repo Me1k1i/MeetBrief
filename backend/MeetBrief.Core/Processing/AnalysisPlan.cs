@@ -11,7 +11,7 @@ public static class AnalysisPlan
 
     static readonly HashSet<string> NoSpecials = [];
 
-    public const int OutputTokens = 4096;
+    public static readonly int OutputTokens = Math.Clamp(int.Parse(Environment.GetEnvironmentVariable("OUTPUT_TOKENS") ?? "4096"), 256, 4096);
     public const int SchemaAllowance = 1024;
 
     static int Count(ReadOnlySpan<char> value)

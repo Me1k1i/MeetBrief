@@ -46,6 +46,13 @@ public static class Submissions
                 return Results.Ok(Meetings.Describe(existing));
             }
 
+            if (DemoLimits.Enabled && await db.Owned(owner).CountAsync(x =>
+                    x.Status == Stage.Pending || x.Status == Stage.Processing, token) >= DemoLimits.Active)
+            {
+                http.Response.Headers.RetryAfter = "5";
+                return Reply.Error("Дождитесь окончания обработки предыдущего запроса.", 429);
+            }
+
             if (input != null)
             {
                 if (input.Text == null || input.Attachments == null) return Reply.Error("Проверьте текст и вложения.");
@@ -66,6 +73,9 @@ public static class Submissions
                     return Reply.Error("Запрос уже обрабатывается или завершён.", 409);
                 if (meeting.Archived) return Reply.Error("Сначала верните чат в историю.", 409);
             }
+
+            if (DemoLimits.Enabled && meeting.Transcript.Length > options.TokenBudget * 5)
+                return Reply.Error("Слишком длинная расшифровка для стенда.");
 
             var settings = await ProviderAdmin.ReadAsync(db);
             if (!settings.Configured) return Reply.Error("Обработка пока не настроена. Обратитесь к администратору.", 503);
@@ -105,6 +115,8 @@ public static class Submissions
 
             try
             {
+                if (DemoLimits.Enabled && turn == null && !AnalysisPlan.Fits(PromptFiles.Instructions(prompts, false), meeting.Transcript, options))
+                    return Reply.Error("Сократите расшифровку до одного запроса модели.");
                 if (turn == null) estimate = AnalysisPlan.Estimate(meeting, prompts, options, completed);
                 else
                 {
@@ -115,13 +127,36 @@ public static class Submissions
             catch (InvalidOperationException) { return Reply.Error("Запрос не помещается в контекст. Сократите уточнение или обратитесь к администратору."); }
 
             await db.LockAsync(Budget.LockId, token);
+            if (DemoLimits.Enabled)
+            {
+                var restricted = !http.User.IsInRole("Admin");
+                var limit = await DemoLimits.CheckAsync(db, owner, restricted, estimate, false);
+                if (limit != null)
+                {
+                    if (limit.RetryAfter is int seconds) http.Response.Headers.RetryAfter = seconds.ToString();
+                    return Reply.Error(limit.Message, 429);
+                }
+
+                var inserted = await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"INSERT INTO demo_requests(owner_id, request_id) VALUES ({owner}, {request}) ON CONFLICT DO NOTHING", token);
+                if (inserted == 0) return Reply.Error("Запрос уже зарегистрирован.", 409);
+            }
+
             var active = db.Meetings.Where(x => x.ExpiresAt > DateTime.UtcNow &&
                 (x.Status == Stage.Pending || x.Status == Stage.Processing));
-            if (await active.CountAsync(token) >= 64 || await active.CountAsync(x => x.UserId == owner, token) >= 2)
+            if (await active.CountAsync(token) >= 64 || await active.CountAsync(x => x.UserId == owner, token) >= DemoLimits.Active)
+            {
+                http.Response.Headers.RetryAfter = "5";
                 return Reply.Error("Очередь занята. Дождитесь окончания обработки и повторите.", 429);
+            }
 
             var error = await Budget.ReserveAsync(db, meeting, options, estimate);
-            if (error != null) return Reply.Error(error, 429);
+            if (error != null)
+            {
+                if (error == Budget.DailyError)
+                    http.Response.Headers.RetryAfter = Math.Ceiling((DateTime.UtcNow.Date.AddDays(1) - DateTime.UtcNow).TotalSeconds).ToString();
+                return Reply.Error(error, 429);
+            }
             if (meeting.ExpiresAt <= DateTime.UtcNow) return Reply.Missing();
             if (input?.Attachments.Length > 0)
             {

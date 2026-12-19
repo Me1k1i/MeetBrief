@@ -33,6 +33,7 @@ export interface ProviderSettings extends ModelOptions {
 }
 
 export interface ProviderInfo {
+  serverManaged: boolean
   supported: string[]
   current: ProviderSettings
 }

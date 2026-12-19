@@ -80,7 +80,8 @@ public sealed class OpenAi(IConfiguration config) : IDisposable
         string protectedKey, bool followUp, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/responses");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", protector.Unprotect(protectedKey));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", DemoLimits.Enabled
+            ? File.ReadAllText("/run/openai").Trim() : protector.Unprotect(protectedKey));
         request.Content = JsonContent.Create(new
         {
             model,

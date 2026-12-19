@@ -56,13 +56,23 @@ public static class Bootstrap
         if (!await db.UserRoles.AnyAsync(x => db.Roles.Any(r => r.Id == x.RoleId && r.Name == "Admin")))
         {
             var login = config.Required("ADMIN_LOGIN").Trim();
-            var password = config.Required("ADMIN_PASSWORD");
+            var password = DemoLimits.Enabled ? File.ReadAllText("/run/init/admin").Trim() : config.Required("ADMIN_PASSWORD");
 
             if (!Sessions.ValidLogin(login) || !Sessions.ValidPassword(password))
                 throw new InvalidOperationException("Проверьте формат ADMIN_LOGIN и ADMIN_PASSWORD по README.");
             var admin = new Account { UserName = login };
             Check(await users.CreateAsync(admin, password));
             Check(await users.AddToRoleAsync(admin, "Admin"));
+        }
+
+        if (DemoLimits.Enabled && await users.FindByNameAsync("demo") == null)
+        {
+            var demo = new Account { UserName = "demo" };
+            Check(await users.CreateAsync(demo, File.ReadAllText("/run/init/demo").Trim()));
+            Check(await users.AddToRoleAsync(demo, "User"));
+            await db.Provider.Where(p => p.Version == 1).ExecuteUpdateAsync(setters => setters
+                .SetProperty(p => p.Configured, true)
+                .SetProperty(p => p.Models, new[] { "gpt-6-luna" }));
         }
 
         var current = await db.Prompts.OrderByDescending(p => p.Version).FirstOrDefaultAsync();

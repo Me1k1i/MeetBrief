@@ -12,6 +12,7 @@ export default function Provider({ refresh, setModified }: ProviderProps) {
   const [info, setInfo] = useState<ProviderInfo>()
   const [models, setModels] = useState<string[]>([])
   const [preferred, setPreferred] = useState('')
+  const [enabled, setEnabled] = useState(false)
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
@@ -25,6 +26,7 @@ export default function Provider({ refresh, setModified }: ProviderProps) {
       .then((result) => {
         if (controller.signal.aborted) return
         setInfo(result)
+        setEnabled(result.current.configured)
         setModels(result.current.models)
         setPreferred(result.current.defaultModel)
       })
@@ -37,7 +39,8 @@ export default function Provider({ refresh, setModified }: ProviderProps) {
 
   const changed =
     !!info &&
-    (key.trim() !== '' ||
+    ((info.serverManaged && enabled !== info.current.configured) ||
+      key.trim() !== '' ||
       preferred !== info.current.defaultModel ||
       models.join() !== info.current.models.join())
 
@@ -75,10 +78,11 @@ export default function Provider({ refresh, setModified }: ProviderProps) {
       const updated = await request<ProviderSettings>('/admin/provider', 'PUT', {
         models,
         defaultModel: preferred,
+        enabled,
         apiKey: key.trim() || null,
         version: current.version,
       })
-      setInfo({ supported, current: updated })
+      setInfo({ ...info, current: updated })
       setKey('')
       setSaved(true)
       await refresh()
@@ -94,27 +98,42 @@ export default function Provider({ refresh, setModified }: ProviderProps) {
       <section className={css.editor}>
         <div className={css.controls}>
           <h2>Подключение OpenAI</h2>
-          <span className={current.configured ? css.allowed : css.warning}>
-            {current.configured ? 'Ключ сохранён' : 'Ключ не задан'}
-          </span>
+          {info.serverManaged ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={(event) => setEnabled(event.target.checked)}
+              />{' '}
+              Разрешить обработку
+            </label>
+          ) : (
+            <span className={current.configured ? css.allowed : css.warning}>
+              {current.configured ? 'Ключ сохранён' : 'Ключ не задан'}
+            </span>
+          )}
         </div>
-        <Field
-          label={current.configured ? 'Новый API-ключ' : 'API-ключ'}
-          type="password"
-          autoComplete="off"
-          placeholder="Введите ключ OpenAI"
-          spellCheck={false}
-          minLength={16}
-          maxLength={1024}
-          required={!current.configured}
-          value={key}
-          disabled={busy}
-          onChange={(event) => setKey(event.target.value)}
-        />
-        <small>
-          {current.configured ? 'Оставьте поле пустым, чтобы сохранить текущий ключ. ' : ''}
-          Проверка доступа происходит при обработке сообщения.
-        </small>
+        {!info.serverManaged && (
+          <>
+            <Field
+              label={current.configured ? 'Новый API-ключ' : 'API-ключ'}
+              type="password"
+              autoComplete="off"
+              placeholder="Введите ключ OpenAI"
+              spellCheck={false}
+              minLength={16}
+              maxLength={1024}
+              required={!current.configured}
+              value={key}
+              disabled={busy}
+              onChange={(event) => setKey(event.target.value)}
+            />
+            <small>
+              {current.configured ? 'Оставьте поле пустым, чтобы сохранить текущий ключ. ' : ''}
+              Проверка доступа происходит при обработке сообщения.
+            </small>
+          </>
+        )}
       </section>
       <section className={css.editor}>
         <h2>Модели для пользователей</h2>
@@ -157,7 +176,12 @@ export default function Provider({ refresh, setModified }: ProviderProps) {
         )}
         <button
           className="button"
-          disabled={!models.length || !changed || busy || (!current.configured && !key.trim())}
+          disabled={
+            !models.length ||
+            !changed ||
+            busy ||
+            (!info.serverManaged && !current.configured && !key.trim())
+          }
         >
           {busy ? (
             <Busy />

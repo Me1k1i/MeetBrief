@@ -20,6 +20,7 @@ public static class ProviderAdmin
     {
         admin.MapGet("/provider", async (MeetDb db) => Results.Ok(new
         {
+            serverManaged = DemoLimits.Enabled,
             supported = ModelOptions.Supported,
             current = await ReadAsync(db)
         }));
@@ -44,7 +45,9 @@ public static class ProviderAdmin
 
         if (!string.IsNullOrEmpty(key) && (key.Length is < 16 or > 1024 || key.Any(c => c is < '!' or > '~')))
             return Reply.Error("Проверьте формат ключа OpenAI.");
-        if (!current.Configured && string.IsNullOrEmpty(key)) return Reply.Error("Введите ключ OpenAI.");
+        if (DemoLimits.Enabled && !string.IsNullOrEmpty(key))
+            return Reply.Error("На стенде ключ задаётся только на сервере.");
+        if (!DemoLimits.Enabled && !current.Configured && string.IsNullOrEmpty(key)) return Reply.Error("Введите ключ OpenAI.");
 
         var encrypted = string.IsNullOrEmpty(key) ? null : Protector.Value.Protect(key);
         var changed = await db.Provider.Where(p => p.Id == 1 && p.Version == change.Version)
@@ -53,6 +56,8 @@ public static class ProviderAdmin
                 setters.SetProperty(p => p.Models, models)
                     .SetProperty(p => p.DefaultModel, change.DefaultModel)
                     .SetProperty(p => p.Version, p => p.Version + 1);
+                if (DemoLimits.Enabled)
+                    setters.SetProperty(p => p.Configured, change.Enabled ?? current.Configured);
                 if (encrypted != null)
                     setters.SetProperty(p => p.ProtectedKey, encrypted).SetProperty(p => p.Configured, true);
             });

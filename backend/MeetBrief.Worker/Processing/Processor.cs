@@ -141,13 +141,25 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
 
             if (!ModelOptions.Supported.Contains(meeting.Model) || !settings.Models.Contains(meeting.Model))
                 throw new ProcessingError("Модель недоступна. Выберите другую.");
-            if (settings.ProtectedKey == null)
+            if (!settings.Configured || (DemoLimits.Enabled ? !DemoLimits.HasKey : settings.ProtectedKey == null))
                 throw new ProcessingError("Обратитесь к администратору для настройки OpenAI.");
             await using (var tx = await db.Database.BeginTransactionAsync(token))
             {
                 await db.LockAsync(Budget.LockId, token);
 
                 if (!await ActiveAsync(meeting, token)) throw new OperationCanceledException();
+
+                if (DemoLimits.Enabled)
+                {
+                    if (!AnalysisPlan.Fits(instructions, part.Input, options))
+                        throw new ProcessingError("Запрос превышает лимит токенов.");
+                    var admin = await db.UserRoles.AnyAsync(ur => ur.UserId == meeting.UserId &&
+                        db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Admin"), token);
+                    var limit = await DemoLimits.CheckAsync(db, meeting.UserId, !admin, cost, true);
+                    if (limit != null) throw new ProcessingError(limit.Message);
+                    await db.Database.ExecuteSqlInterpolatedAsync(
+                        $"INSERT INTO demo_calls(owner_id, charged) VALUES ({meeting.UserId}, {cost})", token);
+                }
 
                 var error = await Budget.ChargeAsync(db, meeting, options, cost);
 
@@ -160,7 +172,7 @@ public sealed class Processor(MeetDb db, OpenAi provider, ModelOptions options, 
             }
 
             var reply = await provider.AnalyzeAsync(meeting.Model, instructions, part.Input,
-                settings.ProtectedKey, meeting.ActiveTurnId != null, token);
+                settings.ProtectedKey!, meeting.ActiveTurnId != null, token);
             if (!await ActiveAsync(meeting, token)) throw new OperationCanceledException();
             if (reply.Cost is decimal actual)
             {
