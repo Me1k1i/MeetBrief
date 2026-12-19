@@ -1,6 +1,0 @@
-[Unit]
-Description=Renew MeetBrief TLS certificate
-
-[Service]
-Type=oneshot
-ExecStart=/bin/sh /opt/meetbrief/renew.sh

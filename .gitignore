@@ -87,5 +87,4 @@ transcripts/
 /*.md
 !/README.md
 
-/deploy/certs/
-/deploy/secrets/
+/deploy/
